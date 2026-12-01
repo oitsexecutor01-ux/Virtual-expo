@@ -1,0 +1,28 @@
+# Preparation only. Requires external transaction-capable MongoDB and a TLS proxy.
+# Do not use the development Mongo service as an implicit production database.
+services:
+  expo:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4000:4000"
+    environment:
+      NODE_ENV: production
+      SERVE_FRONTEND: 'true'
+      BIND_HOST: 0.0.0.0
+      MONGODB_URI: ${MONGODB_URI:?Configure a transaction-capable MongoDB URI}
+      SESSION_SECRET: ${SESSION_SECRET:?Configure a random secret outside the repository}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Configure the exact HTTPS site origin}
+      UPLOAD_DIR: /data/uploads
+      STORAGE_PERSISTENT: 'true'
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    volumes:
+      - expo-uploads:/data/uploads
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:4000/api/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+volumes:
+  expo-uploads:

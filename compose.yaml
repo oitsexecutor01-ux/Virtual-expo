@@ -1,0 +1,11 @@
+# Local development replica set; bind the port to loopback only.
+services:
+  mongo:
+    image: mongo:8
+    command: [mongod, --replSet, rs0, --bind_ip_all]
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - nexpo-mongo:/data/db
+volumes:
+  nexpo-mongo:

@@ -1,0 +1,2 @@
+const base=process.argv[2]||'http://127.0.0.1:4000';
+for(const [pathname,allowed] of [['/api/live',[200]],['/api/ready',[200]],['/api/halls',[200]],['/api/admin/overview',[401]],['/expo?hall=H01',[200]]]){const response=await fetch(new URL(pathname,base),{headers:{Accept:pathname.startsWith('/api')?'application/json':'text/html'},signal:AbortSignal.timeout(10000)});console.log(`${pathname}: ${response.status}`);if(!allowed.includes(response.status))process.exitCode=1;}
