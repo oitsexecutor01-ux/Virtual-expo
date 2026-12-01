@@ -5,6 +5,8 @@ test('liveness, readiness, cache/security headers and production SPA fallback',a
 test('Cloudinary production storage validates credentials without requiring a disk',()=>{
  const base={NODE_ENV:'production',MONGODB_URI:'mongodb://localhost/test',SESSION_SECRET:'x'.repeat(64),CORS_ORIGINS:'https://expo.example.com',STORAGE_PROVIDER:'cloudinary',CLOUDINARY_CLOUD_NAME:'example',CLOUDINARY_API_KEY:'example-key',CLOUDINARY_API_SECRET:'example-secret'};
  assert.equal(runtimeConfig(base).storageProvider,'cloudinary');
+ assert.deepEqual(runtimeConfig({...base,CORS_ORIGINS:undefined}).origins,['https://virtual-expo-kb9a.onrender.com']);
+ assert.deepEqual(runtimeConfig(base).origins,['https://expo.example.com']);
  assert.throws(()=>runtimeConfig({...base,CLOUDINARY_API_SECRET:''}),/CLOUDINARY_API_SECRET/);
  assert.throws(()=>runtimeConfig({...base,STORAGE_PROVIDER:'unknown'}),/STORAGE_PROVIDER/);
  assert.throws(()=>runtimeConfig({...base,STORAGE_PROVIDER:'local'}),/durable volume/);
