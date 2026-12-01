@@ -14,12 +14,12 @@ import {interactionsRouter} from './interactions.js';
 import {User,Application,Upload,Session} from './account-models.js';
 import {Booth} from './models.js';
 import {HttpError,profileInput,applicationInput,assetReferences,PRIVACY_VERSION,email,validEmail} from './validation.js';
-import {localStorage} from './storage.js';
+import {createStorage} from './storage.js';
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
 const editable=status=>['draft','changes_requested'].includes(status);
-export function accountRouter({origins=[],secret=randomBytes(32).toString('hex'),production=false,storageRoot=path.resolve('uploads'),authLimit=30}={}){
- const router=express.Router();const store=localStorage(storageRoot);const cookie={httpOnly:true,secure:production,sameSite:'lax',path:'/api',maxAge:7*86400000};const csrfCookie={...cookie,sameSite:'strict',maxAge:86400000};const sid=production?'__Secure-nexpo-session':'nexpo-session';const csrfName=production?'__Secure-nexpo-csrf':'nexpo-csrf';
+export function accountRouter({origins=[],secret=randomBytes(32).toString('hex'),production=false,storageRoot=path.resolve('uploads'),storageProvider='local',cloudinary,storage,authLimit=30}={}){
+ const router=express.Router();const store=storage||createStorage({storageRoot,storageProvider,cloudinary});const cookie={httpOnly:true,secure:production,sameSite:'lax',path:'/api',maxAge:7*86400000};const csrfCookie={...cookie,sameSite:'strict',maxAge:86400000};const sid=production?'__Secure-nexpo-session':'nexpo-session';const csrfName=production?'__Secure-nexpo-csrf':'nexpo-csrf';
  const sign=token=>createHmac('sha256',secret).update(token).digest('hex');
  const publicUser=user=>({id:String(user._id),email:user.email,fullName:user.fullName,visitorType:user.visitorType,mobile:user.mobile,organization:user.organization,city:user.city,interests:user.interests,promotionalConsent:user.promotionalConsent,privacyVersion:user.privacyVersion,privacyAcknowledgedAt:user.privacyAcknowledgedAt,passId:user.passId,createdAt:user.createdAt,accountTypes:user.accountTypes,emailVerified:false,isAdmin:user.isAdmin===true});
  const wrap=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
