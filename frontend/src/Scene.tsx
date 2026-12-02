@@ -270,9 +270,14 @@ function BoothStructures({booths,onBooth}:{booths:Booth[];onBooth:(b:Booth)=>voi
         [[0,1.17,0.62],[1.88,.04,.65]],   // Counter top cyan LED edge
         [[-1.48,0.18,0.95],[.54,.04,.54]] // Pedestal base cyan glow
     ];
+    // Drei updates instance matrices after the batch is mounted, including after
+    // the initially empty hall finishes loading. Three caches the first bounding
+    // sphere and does not refresh it for those updates, which can hide a whole
+    // booth batch when the camera turns away from that stale sphere. Keep these
+    // small, hall-scoped batches visible; the GPU still clips off-screen triangles.
     return <>
-        {structures.map(([offset,size,color],i)=><Instances key={i} limit={50} userData={{booths}}><boxGeometry args={size as [number,number,number]}/><meshStandardMaterial color={color}/>{booths.map(b=>{const [x,z]=boothPosition(b.slotNumber);return <Instance key={b.boothId} position={[x+offset[0],offset[1],z+offset[2]]} onClick={e=>{e.stopPropagation();onBooth(b);}}/>;})}</Instances>)}
-        {cyanAccents.map(([offset,size],i)=><Instances key={`c${i}`} limit={50}><boxGeometry args={size as [number,number,number]}/><meshBasicMaterial color="#22d3ee" toneMapped={false}/>{booths.map(b=>{const [x,z]=boothPosition(b.slotNumber);return <Instance key={b.boothId} position={[x+offset[0],offset[1],z+offset[2]]}/>;})}</Instances>)}
+        {structures.map(([offset,size,color],i)=><Instances key={i} frustumCulled={false} limit={50} userData={{booths}}><boxGeometry args={size as [number,number,number]}/><meshStandardMaterial color={color}/>{booths.map(b=>{const [x,z]=boothPosition(b.slotNumber);return <Instance key={b.boothId} position={[x+offset[0],offset[1],z+offset[2]]} onClick={e=>{e.stopPropagation();onBooth(b);}}/>;})}</Instances>)}
+        {cyanAccents.map(([offset,size],i)=><Instances key={`c${i}`} frustumCulled={false} limit={50}><boxGeometry args={size as [number,number,number]}/><meshBasicMaterial color="#22d3ee" toneMapped={false}/>{booths.map(b=>{const [x,z]=boothPosition(b.slotNumber);return <Instance key={b.boothId} position={[x+offset[0],offset[1],z+offset[2]]}/>;})}</Instances>)}
     </>;
 }
 
@@ -280,11 +285,32 @@ function Label({ at, children, size = 1, color = '#15313b' }: { at: [number, num
 function Campus({ onHall }: { onHall: (id: string) => void }) {
     const trees = useMemo(() => Array.from({ length: 22 }, (_, i) => [(i % 2 ? 1 : -1) * 49, -52 + Math.floor(i / 2) * 12]), []);
     return <><Box at={[0, -.4, 10]} size={[115, .6, 155]} color="#c3d1bd" /><Box at={[0, -.05, 5]} size={[23, .2, 124]} color="#e0e5de" /><Box at={[0, .06, 5]} size={[2, .04, 124]} color="#b1bdb4" />
-        {halls.map(h => { const [x, z] = hallPosition(h.order); return <group key={h.hallId} position={[x, 0, z]}><Box at={[0, .05, 0]} size={[34, .2, 21]} color="#edf1ed" /><Box at={[0, 4, 0]} size={[30, 8, 17]} color="#f5f5eb" /><Box at={[0, 8.2, 0]} size={[31, .6, 18]} color="#153642" /><Box at={[0, 8.6, 0]} size={[27, .25, 14]} color="#789b63" /><Box at={[0, 3.7, 8.6]} size={[25, 5.6, .3]} color="#173e4d" /><Box at={[0, 2.8, 8.85]} size={[9, 5.5, .35]} color="#73b7c0" /><Box at={[0, 6.3, 9]} size={[10, .18, .4]} color="#91efc6" /><Label at={[0, 7, 9.1]} size={1.25}>{h.name.toUpperCase()}</Label><Label at={[0, 4.3, 9.12]} size={.6} color="#ffffff">{h.category}</Label><mesh position={[0, 3, 9.2]} userData={{ hallId: h.hallId }} onClick={e => { e.stopPropagation(); onHall(h.hallId); }} onPointerOver={() => document.body.style.cursor = 'pointer'} onPointerOut={() => document.body.style.cursor = 'auto'}><boxGeometry args={[11, 6, 1]} /><meshBasicMaterial transparent opacity={0} /></mesh><Box at={[-x / 2, .03, 9]} size={[Math.abs(x) - 15, .1, 5]} color="#e0e5de" /></group>; })}
-        <group position={[0, 0, 67]}><Box at={[0, 3.5, 0]} size={[24, 7, 11]} color="#f8f7ed" /><Box at={[0, 7.2, 0]} size={[27, .6, 14]} color="#153642" /><Box at={[0, 3.1, 5.7]} size={[18, 5.8, .3]} color="#73aeb9" /><Label at={[0, 6.1, 5.95]} size={.9} color="#ffffff">NEXPO / RECEPTION</Label></group>
+        {halls.map(h => {
+            const [x, z] = hallPosition(h.order);
+            const entranceDirection = x < 0 ? 1 : -1;
+            return <group key={h.hallId} position={[x, 0, z]}>
+                <Box at={[0, .05, 0]} size={[34, .2, 21]} color="#edf1ed" />
+                <Box at={[0, 4, 0]} size={[30, 8, 17]} color="#f5f5eb" />
+                <Box at={[0, 8.2, 0]} size={[31, .6, 18]} color="#153642" />
+                <Box at={[0, 8.6, 0]} size={[27, .25, 14]} color="#789b63" />
+                {/* Both rows open toward the central avenue, on the exterior wall. */}
+                <group position={[entranceDirection * 15.15, 0, 0]} rotation={[0, entranceDirection * Math.PI / 2, 0]}>
+                    <Box at={[0, 3.7, 0]} size={[14, 5.6, .3]} color="#173e4d" />
+                    <Box at={[0, 2.8, .25]} size={[7, 5.5, .35]} color="#73b7c0" />
+                    <Box at={[0, 6.3, .4]} size={[8, .18, .4]} color="#91efc6" />
+                    <Label at={[0, 7, .5]} size={1.15}>{h.name.toUpperCase()}</Label>
+                    <Label at={[0, 4.3, .52]} size={.55} color="#ffffff">{h.category}</Label>
+                    <mesh position={[0, 3, .6]} userData={{ hallId: h.hallId }} onClick={e => { e.stopPropagation(); onHall(h.hallId); }} onPointerOver={() => document.body.style.cursor = 'pointer'} onPointerOut={() => document.body.style.cursor = 'auto'}>
+                        <boxGeometry args={[8, 6, 1]} />
+                        <meshBasicMaterial transparent opacity={0} />
+                    </mesh>
+                </group>
+                <Box at={[entranceDirection * 16.1, .03, 0]} size={[3, .1, 5]} color="#e0e5de" />
+            </group>;
+        })}
+        <group position={[0, 0, 67]}><Box at={[0, 3.5, 0]} size={[24, 7, 11]} color="#f8f7ed" /><Box at={[0, 7.2, 0]} size={[27, .6, 14]} color="#153642" /><Box at={[0, 3.1, 5.7]} size={[18, 5.8, .3]} color="#73aeb9" /><Label at={[0, 6.1, 5.95]} size={.9} color="#ffffff">Sivanfilms / RECEPTION</Label></group>
         {trees.map(([x, z], i) => <group key={i} position={[x, 0, z]}><Box at={[0, 1.4, 0]} size={[.55, 2.8, .55]} color="#877b60" /><mesh position={[0, 4, 0]}><icosahedronGeometry args={[2.4, 1]} /><meshStandardMaterial color={i % 2 ? '#4e7861' : '#63876a'} /></mesh></group>)}
-        <Instances limit={24}><boxGeometry args={[.35, 3.3, .35]} /><meshStandardMaterial color="#21434b" />{Array.from({ length: 24 }, (_, i) => <Instance key={i} position={[(i % 2 ? 1 : -1) * 11, 1.65, -54 + Math.floor(i / 2) * 10]} />)}</Instances>
-        <Box at={[0, 1.5, 52]} size={[6, 3, .25]} color="#163b47" /><Label at={[0, 1.6, 52.2]} size={.52} color="#d5ffeb">HALLS 01–05   |   HALLS 06–10</Label>
+        <Instances frustumCulled={false} limit={24}><boxGeometry args={[.35, 3.3, .35]} /><meshStandardMaterial color="#21434b" />{Array.from({ length: 24 }, (_, i) => <Instance key={i} position={[(i % 2 ? 1 : -1) * 11, 1.65, -54 + Math.floor(i / 2) * 10]} />)}</Instances>
     </>;
 }
 function ApprovedImage({id,at,size}:{id:string;at:[number,number,number];size:[number,number]}) { const [texture,setTexture]=useState<THREE.Texture|null>(null);useEffect(()=>{let live=true;let loaded:THREE.Texture|undefined;new THREE.TextureLoader().load(`${import.meta.env.VITE_API_URL||''}/api/public-assets/${id}?w=512`,t=>{loaded=t;t.colorSpace=THREE.SRGBColorSpace;if(live)setTexture(t);else t.dispose();},undefined,()=>{});return()=>{live=false;loaded?.dispose();};},[id]);return texture?<mesh position={at}><planeGeometry args={size}/><meshBasicMaterial map={texture} toneMapped={false}/></mesh>:null;}
@@ -393,7 +419,7 @@ function Interior({ hallId, booths, onBooth }: { hallId: string; booths: Booth[]
     return <>
         <Box at={[0, -.25, 0]} size={[68, .5, 84]} color="#e5e9e5" />{[-34, 34].map(x => <Box key={x} at={[x, 4, 0]} size={[.5, 8, 84]} color="#d1dcd9" />)}<Box at={[0, 4, -42]} size={[68, 8, .5]} color="#ecf0ea" /><Box at={[0, 4, 42]} size={[68, 8, .5]} color="#d1dcd9" /><Label at={[0, 7, -41.6]} size={2}>{`${hallId} / EXHIBITION HALL`}</Label>
         {[1, 2, 3, 4, 5].map(zone => <group key={zone}><Box at={[0, .02, -30 + (zone - 1) * 15]} size={[5, .04, 10]} color="#c8ddd5" /><ZoneSignpost zone={zone} /></group>)}
-        <Instances limit={50}><boxGeometry args={[4, .2, 4]} /><meshStandardMaterial color="#cbd5e1" />{booths.map(b => { const [x, z] = boothPosition(b.slotNumber); return <Instance key={b.boothId} position={[x, .12, z]} />; })}</Instances>
+        <Instances frustumCulled={false} limit={50}><boxGeometry args={[4, .2, 4]} /><meshStandardMaterial color="#cbd5e1" />{booths.map(b => { const [x, z] = boothPosition(b.slotNumber); return <Instance key={b.boothId} position={[x, .12, z]} />; })}</Instances>
         <BoothStructures booths={booths} onBooth={onBooth}/>
         {booths.map(b => {
             const [x, z] = boothPosition(b.slotNumber);

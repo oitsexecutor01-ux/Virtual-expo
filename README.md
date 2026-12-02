@@ -1,4 +1,4 @@
-# NEXPO — 3D Virtual Expo
+# Sivanfilms — 3D Virtual Expo
 
 Steps 1–5 are implemented locally. React/Vite/TypeScript + Tailwind, Three.js/React Three Fiber/Drei, Express and MongoDB/Mongoose power a navigable campus, accounts, exhibitor applications, admin review/allocation, reviewed company content and consented enquiries. **No hosting deployment has been performed.**
 

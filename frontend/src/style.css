@@ -70,16 +70,13 @@ header {
     text-decoration: none
 }
 
-.brand-icon {
-    display: grid;
-    place-items: center;
-    width: 35px;
-    height: 35px;
-    background: #173b43;
-    color: #b9f6d0;
-    font-size: 33px;
-    border-radius: 8px 8px 2px 8px;
-    line-height: 1
+.brand-logo {
+    display: block;
+    width: 52px;
+    height: 44px;
+    object-fit: contain;
+    flex-shrink: 0;
+    border-radius: 4px
 }
 
 .brand-small {
